@@ -11,22 +11,33 @@ function isValidUrl(url: string) {
 }
 
 export async function POST(req: Request) {
-    const { url, alias } = await req.json();
+    try {
+        const { url, alias } = await req.json();
 
-    if (!isValidUrl(url)) {
-        return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
+        if (!isValidUrl(url)) {
+            return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
+        }
+
+        const client = await connectToDB();
+        const db = client.db("urlShortener");
+        const collection = db.collection("links");
+
+        const exists = await collection.findOne({ alias });
+        if (exists) {
+            return NextResponse.json({ error: "Alias already exists" }, { status: 400 });
+        }
+
+        await collection.insertOne({
+            alias,
+            url,
+            createdAt: new Date(),
+        });
+
+        const shortUrl = `${req.headers.get("origin")}/${alias}`;
+        return NextResponse.json({ shortUrl });
+
+    } catch (err) {
+        console.error("API Error:", err);
+        return NextResponse.json({ error: "Server error" }, { status: 500 });
     }
-
-    const client = await connectToDB();
-    const db = client.db("urlShortener");
-    const collection = db.collection("links");
-
-    const exists = await collection.findOne({ alias });
-    if (exists) {
-        return NextResponse.json({ error: "Alias already taken" }, { status: 400 });
-    }
-
-    await collection.insertOne({ alias, url });
-
-    return NextResponse.json({ success: true });
 }

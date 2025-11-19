@@ -1,25 +1,19 @@
 import { redirect } from "next/navigation";
 import { connectToDB } from "@/lib/db";
 
-interface AliasPageProps {
-    params: { alias: string };
-}
+export default async function AliasPage({ params }: { params: Promise<{ alias: string }> }) {
+    const { alias } = await params;
 
-export default async function AliasPage({ params }: AliasPageProps) {
-    try {
-        const client = await connectToDB();
-        const db = client.db("urlShortener");
-        const collection = db.collection("links");
+    const client = await connectToDB();
+    const db = client.db("urlShortener");
+    const collection = db.collection("links");
 
-        const entry = await collection.findOne({ alias: params.alias });
+    const result = await collection.findOne({ alias });
 
-        if (!entry) {
-            redirect("/");
-        }
-
-        redirect(entry.url);
-    } catch (err) {
-        console.error("Error fetching alias:", err);
-        redirect("/");
+    if (!result) {
+        return <div>Alias not found.</div>;
     }
+
+    // Redirect to the long URL
+    redirect(result.url);
 }
